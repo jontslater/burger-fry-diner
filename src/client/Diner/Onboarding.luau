@@ -101,7 +101,7 @@ function Onboarding.SetStep(nextStep: number)
 	step = nextStep
 	local info = DinerConfig.Onboarding[step]
 	targetPart = if info then findTarget(info.target) else nil
-	local visible = targetPart ~= nil and step < 6
+	local visible = targetPart ~= nil and step < (DinerConfig.OnboardingLast or 7)
 	if arrow then
 		arrow.Transparency = if visible then 0 else 1
 	end
@@ -123,7 +123,7 @@ function Onboarding.Start()
 		if arrow and targetPart then
 			local bob = math.sin(os.clock() * 4) * 0.4
 			arrow.CFrame = CFrame.new(targetPart.Position + Vector3.new(0, targetPart.Size.Y / 2 + 2.4 + bob, 0))
-			arrow.Transparency = if step < 6 then 0 else 1
+			arrow.Transparency = if step < (DinerConfig.OnboardingLast or 7) then 0 else 1
 		elseif arrow then
 			arrow.Transparency = 1
 		end

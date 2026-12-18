@@ -55,7 +55,7 @@ end
 
 local function heldText(inventory): string
 	local parts = {}
-	local order = { "RawPatty", "RawPotato", "Burger", "PerfectBurger", "Fries", "PerfectFries" }
+	local order = { "RawPatty", "RawPotato", "CookedPatty", "PerfectPatty", "Burger", "PerfectBurger", "Fries", "PerfectFries" }
 	for _, id in order do
 		local count = inventory[id] or 0
 		if count > 0 then

@@ -9,6 +9,7 @@ local AntiExploit = require(script.Parent.Parent.Core.AntiExploit)
 local PlotService = require(script.Parent.PlotService)
 local PlotBuilder = require(script.Parent.PlotBuilder)
 local CookService = require(script.Parent.CookService)
+local PrepService = require(script.Parent.PrepService)
 local CustomerService = require(script.Parent.CustomerService)
 local OnboardingService = require(script.Parent.OnboardingService)
 
@@ -83,16 +84,45 @@ local function buyIngredient(player: Player, itemId: string)
 	notify(player)
 end
 
+local function heldFinished(player: Player): number
+	local total = 0
+	for _, itemId in { "Burger", "PerfectBurger", "Fries", "PerfectFries" } do
+		total += InventoryService.Count(player, itemId)
+	end
+	return total
+end
+
 local function stockFood(player: Player, plot: Model)
 	local stats = UpgradeService.GetStats(player)
-	local moved = InventoryService.MoveCookedToStock(player, stats.stockCapacity)
+	local capacity = stats.stockCapacity
+	local usedBefore = InventoryService.StockUsed(player)
+	local heldBefore = heldFinished(player)
+	local moved = InventoryService.MoveCookedToStock(player, capacity)
 	if moved <= 0 then
-		feedback(player, "Cook something first")
+		if heldBefore <= 0 then
+			if InventoryService.Count(player, "CookedPatty") + InventoryService.Count(player, "PerfectPatty") > 0 then
+				feedback(player, "Assemble your cooked patty at the Prep Station first")
+			elseif InventoryService.Count(player, "RawPatty") + InventoryService.Count(player, "RawPotato") > 0 then
+				feedback(player, "Raw ingredients need cooking first")
+			else
+				feedback(player, "No finished food in your hands")
+			end
+		elseif usedBefore >= capacity then
+			feedback(player, "All plates are full! Serve a customer [F] first")
+		else
+			feedback(player, "Couldn't plate that food")
+		end
 		return
 	end
 	PlotBuilder.RefreshStock(plot, InventoryService.GetStock(player))
 	OnboardingService.Advance(player, "Stock")
-	feedback(player, "Stocked " .. tostring(moved) .. " item(s)")
+	local used = InventoryService.StockUsed(player)
+	local left = heldFinished(player)
+	local text = "Plated " .. tostring(moved) .. " meal(s)  ·  plates " .. tostring(used) .. "/" .. tostring(capacity)
+	if left > 0 then
+		text ..= "  ·  plates full, " .. tostring(left) .. " still in hand"
+	end
+	feedback(player, text, "Success")
 	notify(player)
 end
 
@@ -126,6 +156,12 @@ local function handlePrompt(prompt: ProximityPrompt, player: Player)
 			end
 		elseif not ok then
 			feedback(player, message)
+		end
+	elseif name == "PrepBurger" then
+		local ok, message = PrepService.Interact(player)
+		feedback(player, message, if ok then "Success" else "Info")
+		if ok then
+			notify(player)
 		end
 	elseif name == "StockFood" then
 		stockFood(player, plot)

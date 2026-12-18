@@ -54,6 +54,9 @@ function PlotBuilder.SetOwnerLabel(plot: Model, text: string, vip: boolean?)
 	end
 end
 
+PlotBuilder.PlateOffsets = { -4.8, -1.6, 1.6, 4.8 }
+PlotBuilder.PlateCount = 4
+
 function PlotBuilder.RefreshStock(plot: Model, stock: { [string]: number })
 	local folder = plot:FindFirstChild("StockVisuals")
 	if not folder then
@@ -79,13 +82,22 @@ function PlotBuilder.RefreshStock(plot: Model, stock: { [string]: number })
 		table.insert(items, "Fries")
 	end
 
+	-- One meal per plate first; Bigger Counter capacity beyond 4 plates stacks
+	-- extra meals on top of the plated ones.
+	local offsets = PlotBuilder.PlateOffsets
+	local plateTop = counter.Size.Y / 2 + 0.12
 	for index, itemId in items do
-		local model = if string.find(itemId, "Fries") then Visuals.FriesModel(itemId == "PerfectFries") else Visuals.BurgerModel(itemId == "PerfectBurger")
-		local col = (index - 1) % 4
-		local row = math.floor((index - 1) / 4)
-		local offset = Vector3.new(-2.4 + col * 1.5, 1.55 + row * 0.15, 0)
+		local plateIndex = (index - 1) % #offsets + 1
+		local layer = math.floor((index - 1) / #offsets)
+		local model = if string.find(itemId, "Fries")
+			then Visuals.FriesModel(itemId == "PerfectFries")
+			else Visuals.BurgerModel(itemId == "PerfectBurger")
 		model.Parent = folder
-		Visuals.SetModelCFrame(model, counter.CFrame * CFrame.new(offset))
+		local lift = if string.find(itemId, "Fries") then 0.45 else 0.4
+		Visuals.SetModelCFrame(
+			model,
+			counter.CFrame * CFrame.new(offsets[plateIndex], plateTop + lift + layer * 0.9, 0)
+		)
 	end
 end
 
@@ -235,7 +247,7 @@ function PlotBuilder.Build(plotId: number, origin: CFrame, accent: Color3): Mode
 	Decor.Grill(plot, grill)
 	Visuals.Billboard(grill, "Burger Grill", Vector2.new(150, 32), Color3.fromRGB(255, 190, 140))
 	Visuals.CookTimer(grill)
-	Visuals.Prompt(grill, "CookBurger", "Cook Burger", "Grill")
+	Visuals.Prompt(grill, "CookBurger", "Cook Patty", "Grill")
 
 	local fryer = Visuals.Part({
 		Name = "Fryer",
@@ -263,6 +275,20 @@ function PlotBuilder.Build(plotId: number, origin: CFrame, accent: Color3): Mode
 	readyFood.Name = "ReadyFood"
 	readyFood.Parent = plot
 
+	-- Prep Station: between the back-wall stations and the Serving Counter.
+	local prep = Visuals.Part({
+		Name = "PrepStation",
+		Size = Vector3.new(6.4, 2.4, 3),
+		Color = Color3.fromRGB(120, 126, 138),
+		Material = Enum.Material.Metal,
+		CFrame = cf(origin, -3.4, 2.4, 6.2),
+		Parent = plot,
+	})
+	Decor.PrepStation(plot, prep)
+	Visuals.Billboard(prep, "Prep Station", Vector2.new(150, 32), Color3.fromRGB(255, 220, 170))
+	Visuals.CookTimer(prep)
+	Visuals.Prompt(prep, "PrepBurger", "Assemble Burger", "Prep Station")
+
 	local counter = Visuals.Part({
 		Name = "ServingCounter",
 		Size = Vector3.new(14, 2.2, 2.4),
@@ -271,9 +297,25 @@ function PlotBuilder.Build(plotId: number, origin: CFrame, accent: Color3): Mode
 		Parent = plot,
 	})
 	Visuals.Billboard(counter, "Serving Counter", Vector2.new(180, 32), Color3.fromRGB(255, 255, 255))
-	Visuals.Prompt(counter, "StockFood", "Stock Food", "Serving Counter")
-	local servePrompt = Visuals.Prompt(counter, "ServeCustomer", "Serve Customer", "Serving Counter")
-	servePrompt.UIOffset = Vector2.new(0, 40)
+	-- Four round plates along the counter top. Meals are plated here.
+	local plates = Instance.new("Folder")
+	plates.Name = "Plates"
+	plates.Parent = plot
+	for i, x in PlotBuilder.PlateOffsets do
+		Decor.Plate(plates, counter, "Plate" .. i, x)
+	end
+
+	-- Stock and Serve used to share the E key on the same part, so Roblox only
+	-- ever showed "Serve Customer" and the counter could never be stocked.
+	-- Give each its own key and AlwaysShow so both are always visible.
+	local stockPrompt = Visuals.Prompt(counter, "StockFood", "Place on Plate", "Serving Counter  [E]")
+	stockPrompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
+	stockPrompt.KeyboardKeyCode = Enum.KeyCode.E
+	local servePrompt = Visuals.Prompt(counter, "ServeCustomer", "Serve Customer", "Serving Counter  [F]")
+	servePrompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
+	servePrompt.KeyboardKeyCode = Enum.KeyCode.F
+	servePrompt.GamepadKeyCode = Enum.KeyCode.ButtonY
+	servePrompt.UIOffset = Vector2.new(0, 70)
 
 	local upgradeBoard = Visuals.Part({
 		Name = "UpgradeBoard",

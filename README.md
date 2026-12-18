@@ -101,7 +101,7 @@ Published servers always use DataStores. Session locking, retries, `BindToClose`
 ## First-session loop
 
 1. You spawn on your plot (`<Name>'s Diner`).
-2. Follow the glowing arrow: Supply Crate → Grill/Fryer → Serving Counter → Serve → first upgrade.
+2. Follow the glowing arrow: Supply Crate → Grill → Prep Station → Serving Counter plates [E] → Serve [F] → first upgrade (fries: Supply Crate → Fryer → Serving Counter plates).
 3. Cooking opens a timing bar. Hit the green zone for **PERFECT!** (+50% payout).
 4. Buy upgrades from the HUD or the plot Upgrade Board.
 5. Save $450 and buy **Drive-Thru Window** to unlock Tier 2 cars.

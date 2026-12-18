@@ -1,6 +1,8 @@
 -- Server-authoritative cook sessions with timing-bar validation.
 -- Flow: start cook -> timing bar -> food finishes and stays ON the station as
 -- "ready" -> player grabs it off the station into their hands (inventory).
+-- Grill: RawPatty -> CookedPatty / PerfectPatty (assembled into a burger at the Prep Station).
+-- Fryer: RawPotato -> Fries / PerfectFries (goes straight onto the Serving Counter plates).
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
@@ -42,7 +44,7 @@ end
 
 local function readyName(station: string, items: { [string]: number }): string
 	if station == "Grill" then
-		return if (items.PerfectBurger or 0) > 0 then "Perfect Burger" else "Burger"
+		return if (items.PerfectPatty or 0) > 0 then "Perfect Patty" else "Patty"
 	end
 	return if (items.PerfectFries or 0) > 0 then "Perfect Fries" else "Fries"
 end
@@ -86,7 +88,7 @@ local function refreshPrompt(player: Player, station: string)
 	elseif session and session.station == station then
 		prompt.ActionText = "Cooking..."
 	else
-		prompt.ActionText = if station == "Grill" then "Cook Burger" else "Cook Fries"
+		prompt.ActionText = if station == "Grill" then "Cook Patty" else "Cook Fries"
 	end
 end
 
@@ -124,9 +126,15 @@ local function showReadyFood(player: Player, station: string, entry: any?)
 	local index = 0
 	for itemId, count in entry.items do
 		for _ = 1, count do
-			local isFries = string.find(itemId, "Fries") ~= nil
 			local perfect = string.find(itemId, "Perfect") ~= nil
-			local model = if isFries then Visuals.FriesModel(perfect) else Visuals.BurgerModel(perfect)
+			local model: Model
+			if string.find(itemId, "Fries") then
+				model = Visuals.FriesModel(perfect)
+			elseif string.find(itemId, "Patty") then
+				model = Visuals.CookedPattyModel(perfect)
+			else
+				model = Visuals.BurgerModel(perfect)
+			end
 			model.Parent = holder
 			local spread = (index - (readyCount(entry) - 1) / 2) * 1.1
 			local pos = Vector3.new(part.Position.X + spread, top + 0.35, part.Position.Z)
@@ -161,7 +169,7 @@ local function finish(player: Player, perfect: boolean)
 	local station = session.station
 	local items: { [string]: number } = {}
 	if station == "Grill" then
-		items[if perfect then "PerfectBurger" else "Burger"] = 1
+		items[if perfect then "PerfectPatty" else "CookedPatty"] = 1
 	else
 		items[if perfect then "PerfectFries" else "Fries"] = session.batch
 	end
@@ -232,7 +240,7 @@ function CookService.Collect(player: Player, station: string): (boolean, string)
 	local stats = UpgradeService.GetStats(player)
 	local picked = 0
 	-- Prefer perfect items first.
-	local order = if station == "Grill" then { "PerfectBurger", "Burger" } else { "PerfectFries", "Fries" }
+	local order = if station == "Grill" then { "PerfectPatty", "CookedPatty" } else { "PerfectFries", "Fries" }
 	for _, itemId in order do
 		while (entry.items[itemId] or 0) > 0 and InventoryService.CarryUsed(player) < stats.carryCapacity do
 			if not InventoryService.Add(player, itemId, 1, stats.carryCapacity) then
@@ -244,7 +252,9 @@ function CookService.Collect(player: Player, station: string): (boolean, string)
 	end
 
 	if picked == 0 then
-		return false, "Hands full! Stock the counter first"
+		return false, if station == "Grill"
+			then "Hands full! Assemble a patty at the Prep Station first"
+			else "Hands full! Plate some food on the Serving Counter first"
 	end
 
 	OnboardingService.Advance(player, "Cook")
@@ -265,7 +275,7 @@ function CookService.Collect(player: Player, station: string): (boolean, string)
 		onCollected(player, station)
 	end
 
-	local name = if station == "Grill" then "burger" else "fries"
+	local name = if station == "Grill" then "patty" else "fries"
 	if left > 0 then
 		return true, "Grabbed " .. picked .. " " .. name .. ", hands full (" .. left .. " still on the " .. stationLabel(station) .. ")"
 	end
@@ -391,7 +401,7 @@ function CookService.Clear(player: Player)
 			local promptName = if station == "Grill" then "CookBurger" else "CookFries"
 			local prompt = part:FindFirstChild(promptName)
 			if prompt and prompt:IsA("ProximityPrompt") then
-				prompt.ActionText = if station == "Grill" then "Cook Burger" else "Cook Fries"
+				prompt.ActionText = if station == "Grill" then "Cook Patty" else "Cook Fries"
 			end
 		end
 		showReadyFood(player, station, nil)

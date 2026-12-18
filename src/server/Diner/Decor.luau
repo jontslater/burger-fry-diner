@@ -285,4 +285,137 @@ function Decor.Fryer(plot: Model, fryer: BasePart)
 	})
 end
 
+
+-- Prep Station dressing: cutting board, knife, and always-stocked ingredient
+-- trays (buns, cheese, lettuce, tomato). Returns the cutting board part.
+function Decor.PrepStation(plot: Model, station: BasePart): BasePart
+	local c = station.CFrame
+	local sx, sy, sz = station.Size.X, station.Size.Y, station.Size.Z
+	local top = sy / 2
+	for _, dx in { -1, 1 } do
+		for _, dz in { -1, 1 } do
+			uprightCylinder({
+				Name = "PrepCorner",
+				Size = Vector3.new(sy, 0.4, 0.4),
+				Color = STEEL,
+				Material = Enum.Material.Metal,
+				CFrame = c * CFrame.new(dx * (sx / 2 - 0.05), 0, dz * (sz / 2 - 0.05)),
+				Parent = plot,
+			})
+		end
+	end
+	-- Stainless steel top
+	deco({
+		Name = "PrepTop",
+		Size = Vector3.new(sx + 0.2, 0.14, sz + 0.2),
+		Color = Color3.fromRGB(206, 210, 218),
+		Material = Enum.Material.Metal,
+		CFrame = c * CFrame.new(0, top + 0.05, 0),
+		Parent = plot,
+	})
+	-- Front cabinet panel with a handle
+	deco({
+		Name = "PrepPanel",
+		Size = Vector3.new(sx - 0.8, sy - 0.9, 0.08),
+		Color = Color3.fromRGB(226, 228, 234),
+		Material = Enum.Material.Metal,
+		CFrame = c * CFrame.new(0, -0.15, -(sz / 2 + 0.04)),
+		Parent = plot,
+	})
+	deco({
+		Name = "PrepHandle",
+		Size = Vector3.new(1.6, 0.12, 0.12),
+		Color = DARK,
+		Material = Enum.Material.Metal,
+		CFrame = c * CFrame.new(0, 0.35, -(sz / 2 + 0.14)),
+		Parent = plot,
+	})
+
+	local board = Visuals.Part({
+		Name = "CuttingBoard",
+		Size = Vector3.new(0.16, 2.6, 2.0),
+		Color = Color3.fromRGB(226, 188, 128),
+		Material = Enum.Material.Wood,
+		CFrame = c * CFrame.new(0, top + 0.12 + 0.08, -0.1) * CFrame.Angles(0, 0, math.rad(90)),
+		Parent = plot,
+	})
+	board.Shape = Enum.PartType.Cylinder
+	board.CanCollide = false
+
+	-- Small knife resting beside the board
+	deco({
+		Name = "KnifeBlade",
+		Size = Vector3.new(0.12, 0.04, 1.1),
+		Color = Color3.fromRGB(220, 224, 230),
+		Material = Enum.Material.Metal,
+		CFrame = c * CFrame.new(1.75, top + 0.15, -0.55),
+		Parent = plot,
+	})
+	deco({
+		Name = "KnifeHandle",
+		Size = Vector3.new(0.16, 0.12, 0.5),
+		Color = DARK,
+		CFrame = c * CFrame.new(1.75, top + 0.16, 0.25),
+		Parent = plot,
+	})
+
+	-- Ingredient trays along the back edge: buns, cheese, lettuce, tomato.
+	local trays = {
+		{ "Buns", Color3.fromRGB(232, 176, 92) },
+		{ "Cheese", Color3.fromRGB(255, 196, 48) },
+		{ "Lettuce", Color3.fromRGB(92, 186, 78) },
+		{ "Tomato", Color3.fromRGB(222, 64, 58) },
+	}
+	for i, tray in trays do
+		local x = -2.25 + (i - 1) * 1.5
+		local trayBase = c * CFrame.new(x, top + 0.12 + 0.1, sz / 2 - 0.55)
+		deco({
+			Name = "Tray" .. tray[1],
+			Size = Vector3.new(1.3, 0.2, 0.95),
+			Color = STEEL,
+			Material = Enum.Material.Metal,
+			CFrame = trayBase,
+			Parent = plot,
+		})
+		for k = 1, 2 do
+			local item = uprightCylinder({
+				Name = "Tray" .. tray[1] .. "Item",
+				Size = Vector3.new(if tray[1] == "Cheese" then 0.08 else 0.26, 0.8, 0.8),
+				Color = tray[2],
+				CFrame = trayBase * CFrame.new(0, 0.1 + (k - 0.5) * (if tray[1] == "Cheese" then 0.08 else 0.26), 0),
+				Parent = plot,
+			})
+			if tray[1] == "Cheese" then
+				item.Shape = Enum.PartType.Block
+				item.Size = Vector3.new(0.8, 0.07, 0.8)
+				item.CFrame = trayBase * CFrame.new(0, 0.1 + (k - 0.5) * 0.07, 0)
+			end
+		end
+	end
+	return board
+end
+
+-- Round plate on the serving counter. offset is relative to the counter center.
+function Decor.Plate(plot: Model, counter: BasePart, name: string, offsetX: number): BasePart
+	local top = counter.Size.Y / 2
+	local plate = uprightCylinder({
+		Name = name,
+		Size = Vector3.new(0.12, 1.9, 1.9),
+		Color = Color3.fromRGB(250, 250, 252),
+		Material = Enum.Material.SmoothPlastic,
+		CFrame = counter.CFrame * CFrame.new(offsetX, top + 0.06, 0),
+		Parent = plot,
+	})
+	plate.Parent = plot
+	uprightCylinder({
+		Name = name .. "Rim",
+		Size = Vector3.new(0.06, 2.1, 2.1),
+		Color = Color3.fromRGB(214, 222, 236),
+		Material = Enum.Material.SmoothPlastic,
+		CFrame = counter.CFrame * CFrame.new(offsetX, top + 0.03, 0),
+		Parent = plot,
+	}).Parent = plot
+	return plate
+end
+
 return Decor

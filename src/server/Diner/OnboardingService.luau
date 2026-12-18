@@ -10,10 +10,13 @@ local OnboardingService = {}
 local STEP_BY_ACTION = {
 	BuyIngredient = 1,
 	Cook = 2,
-	Stock = 3,
-	Serve = 4,
-	Upgrade = 5,
+	Prep = 3,
+	Stock = 4,
+	Serve = 5,
+	Upgrade = 6,
 }
+
+local LAST_STEP = DinerConfig.OnboardingLast or 7
 
 function OnboardingService.GetStep(player: Player): number
 	local profile = DataManager.GetProfile(player)
@@ -34,7 +37,7 @@ function OnboardingService.Advance(player: Player, action: string)
 	end
 	local current = profile.onboardingStep or 1
 	if current == needed then
-		profile.onboardingStep = math.min(6, current + 1)
+		profile.onboardingStep = math.min(LAST_STEP, current + 1)
 		DataManager.MarkDirty(player)
 	end
 
@@ -53,7 +56,7 @@ end
 
 function OnboardingService.GetInfo(player: Player)
 	local step = OnboardingService.GetStep(player)
-	return DinerConfig.Onboarding[step] or DinerConfig.Onboarding[6]
+	return DinerConfig.Onboarding[step] or DinerConfig.Onboarding[LAST_STEP]
 end
 
 return OnboardingService

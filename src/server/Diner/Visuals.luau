@@ -232,6 +232,47 @@ function Visuals.PattyModel(): Model
 	return model
 end
 
+-- Cooked patty (optionally sitting on the bottom bun while a burger is assembled).
+function Visuals.CookedPattyModel(perfect: boolean, onBun: boolean?): Model
+	local model = Instance.new("Model")
+	model.Name = if perfect then "PerfectPatty" else "CookedPatty"
+	local y = 0
+	local base: Part? = nil
+	if onBun then
+		local bun = disc({
+			Name = "BunBottom",
+			Size = Vector3.new(0.26, 1.3, 1.3),
+			Color = Color3.fromRGB(232, 176, 92),
+			Parent = model,
+			CanCollide = false,
+		})
+		base = bun
+		y = 0.24
+	end
+	local patty = disc({
+		Name = "Patty",
+		Size = Vector3.new(0.24, 1.2, 1.2),
+		Color = Color3.fromRGB(92, 52, 32),
+		Material = if perfect then Enum.Material.Neon else Enum.Material.SmoothPlastic,
+		CFrame = CFrame.new(0, y, 0),
+		Parent = model,
+		CanCollide = false,
+	})
+	-- Grill marks
+	for i = -1, 1 do
+		Visuals.Part({
+			Name = "GrillMark",
+			Size = Vector3.new(0.8, 0.03, 0.08),
+			Color = Color3.fromRGB(48, 26, 16),
+			CFrame = CFrame.new(0, y + 0.13, i * 0.3),
+			Parent = model,
+			CanCollide = false,
+		})
+	end
+	model.PrimaryPart = base or patty
+	return model
+end
+
 -- Shared cook-timer billboard used by every cooking station.
 function Visuals.CookTimer(parent: BasePart): BillboardGui
 	local gui = Instance.new("BillboardGui")

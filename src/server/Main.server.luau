@@ -16,6 +16,12 @@ DataManager.Init({
 	storeName = DinerConfig.StoreName,
 	template = DinerConfig.DefaultProfile,
 	migrate = function(data)
+		if (data.version or 1) < 2 then
+			-- v2 inserted the Prep Station step, shifting Stock/Serve/Upgrade/Done up by one.
+			if typeof(data.onboardingStep) == "number" and data.onboardingStep >= 3 then
+				data.onboardingStep = math.min(7, data.onboardingStep + 1)
+			end
+		end
 		data.version = DinerConfig.ProfileVersion
 		return data
 	end,

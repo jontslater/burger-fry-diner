@@ -5,12 +5,14 @@ DinerConfig.GameName = "Burger & Fry Diner"
 DinerConfig.StudioName = "Tehchno Studios"
 DinerConfig.MaxPlots = 6
 DinerConfig.StartingCash = 30
-DinerConfig.ProfileVersion = 1
+DinerConfig.ProfileVersion = 2
 DinerConfig.StoreName = "Tehchno_BurgerFryDiner_v1"
 
 DinerConfig.Items = {
 	RawPatty = { id = "RawPatty", name = "Raw Patty", kind = "raw", buyCost = 5 },
 	RawPotato = { id = "RawPotato", name = "Potato", kind = "raw", buyCost = 4 },
+	CookedPatty = { id = "CookedPatty", name = "Cooked Patty", kind = "prep", perfect = false },
+	PerfectPatty = { id = "PerfectPatty", name = "Perfect Patty", kind = "prep", perfect = true },
 	Burger = { id = "Burger", name = "Burger", kind = "cooked", perfect = false, sell = 18 },
 	PerfectBurger = { id = "PerfectBurger", name = "Perfect Burger", kind = "cooked", perfect = true, sell = 18 },
 	Fries = { id = "Fries", name = "Fries", kind = "cooked", perfect = false, sell = 12 },
@@ -28,6 +30,10 @@ DinerConfig.BaseTipAmount = 3
 DinerConfig.DriveThruPayoutMultiplier = 1.45
 DinerConfig.VipPayoutMultiplier = 1.1
 DinerConfig.InteractDistance = 14
+
+DinerConfig.Prep = {
+	AssembleTime = 1.8,
+}
 
 DinerConfig.Cook = {
 	GrillTime = 3.4,
@@ -151,13 +157,15 @@ DinerConfig.PlotColors = {
 	Color3.fromRGB(88, 196, 120),
 }
 
+DinerConfig.OnboardingLast = 7
 DinerConfig.Onboarding = {
 	[1] = { id = "BuyIngredient", text = "Grab a raw patty from the Supply Crate", target = "SupplyCrate" },
-	[2] = { id = "Cook", text = "Cook a burger on the Grill", target = "Grill" },
-	[3] = { id = "Stock", text = "Stock the Serving Counter", target = "ServingCounter" },
-	[4] = { id = "Serve", text = "Serve a waiting customer", target = "ServingCounter" },
-	[5] = { id = "Upgrade", text = "Buy your first upgrade", target = "UpgradeBoard" },
-	[6] = { id = "Done", text = "Keep serving and grow your diner!", target = nil },
+	[2] = { id = "Cook", text = "Cook the patty on the Grill, then grab it", target = "Grill" },
+	[3] = { id = "Prep", text = "Assemble the burger at the Prep Station", target = "PrepStation" },
+	[4] = { id = "Stock", text = "Place the burger on a Serving Counter plate [E]", target = "ServingCounter" },
+	[5] = { id = "Serve", text = "Serve a waiting customer [F]", target = "ServingCounter" },
+	[6] = { id = "Upgrade", text = "Buy your first upgrade", target = "UpgradeBoard" },
+	[7] = { id = "Done", text = "Keep serving and grow your diner!", target = nil },
 }
 
 function DinerConfig.MarkerAt(elapsed: number, period: number): number
@@ -200,6 +208,8 @@ function DinerConfig.DefaultProfile()
 		inventory = {
 			RawPatty = 0,
 			RawPotato = 0,
+			CookedPatty = 0,
+			PerfectPatty = 0,
 			Burger = 0,
 			PerfectBurger = 0,
 			Fries = 0,
