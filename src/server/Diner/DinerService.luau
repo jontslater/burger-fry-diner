@@ -39,7 +39,7 @@ local function snapshot(player: Player)
 		stockCapacity = stats.stockCapacity,
 		maxCustomers = stats.maxCustomers,
 		driveThruUnlocked = stats.driveThruUnlocked,
-		autoServe = stats.autoServe or passes.AutoServe,
+		autoServe = stats.expressCashier, -- legacy snapshot name; now means Express Cashier active
 		passes = passes,
 		offlineEarnings = DataManager.GetOfflineEarnings(player),
 		firstSale = if profile and profile.stats then profile.stats.firstSale == true else false,
@@ -78,10 +78,6 @@ function DinerService.OfflineEarnings(profile: any, elapsed: number): number
 end
 
 local function bindRemotes()
-	Net.Event("CookHit").OnServerEvent:Connect(function(player, sessionId)
-		CookService.HandleHit(player, sessionId)
-	end)
-
 	Net.Event("BuyUpgrade").OnServerEvent:Connect(function(player, upgradeId)
 		if not AntiExploit.Allow(player, "BuyUpgrade", 4, 6) then
 			return

@@ -26,14 +26,4 @@ export type PlayerSnapshot = {
 	firstSale: boolean,
 }
 
-export type CookSessionPayload = {
-	sessionId: string,
-	station: string,
-	period: number,
-	greenMin: number,
-	greenMax: number,
-	timeout: number,
-	batch: number,
-}
-
 return {}

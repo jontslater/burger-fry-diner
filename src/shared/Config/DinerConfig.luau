@@ -5,7 +5,7 @@ DinerConfig.GameName = "Burger & Fry Diner"
 DinerConfig.StudioName = "Tehchno Studios"
 DinerConfig.MaxPlots = 6
 DinerConfig.StartingCash = 30
-DinerConfig.ProfileVersion = 2
+DinerConfig.ProfileVersion = 3
 DinerConfig.StoreName = "Tehchno_BurgerFryDiner_v1"
 
 DinerConfig.Items = {
@@ -38,11 +38,11 @@ DinerConfig.Prep = {
 DinerConfig.Cook = {
 	GrillTime = 3.4,
 	FryerTime = 3.2,
-	Period = 1.15,
-	GreenMin = 0.42,
-	GreenMax = 0.58,
-	LatencyGrace = 0.08,
 }
+
+-- Express Cashier (formerly Auto-Server Helper): +30% tips, customers arrive 25% faster.
+DinerConfig.ExpressCashierTipBonus = 0.3
+DinerConfig.ExpressCashierIntervalMultiplier = 0.75
 
 DinerConfig.Orders = {
 	{ id = "Burger", label = "Burger", needs = { Burger = 1 } },
@@ -113,13 +113,13 @@ DinerConfig.Upgrades = {
 		effect = "Tips",
 	},
 	AutoServerHelper = {
-		id = "AutoServerHelper",
-		name = "Auto-Server Helper",
-		description = "A friendly helper serves waiting customers from stocked food.",
+		id = "AutoServerHelper", -- id kept so existing saves keep this upgrade
+		name = "Express Cashier",
+		description = "Customers tip 30% more and arrive 25% faster. Drive-thru cars get served automatically.",
 		maxLevel = 1,
 		baseCost = 200,
 		costGrowth = 1,
-		effect = "Helper",
+		effect = "Tips + traffic",
 	},
 	CozyDecorBoost = {
 		id = "CozyDecorBoost",
@@ -157,24 +157,15 @@ DinerConfig.PlotColors = {
 	Color3.fromRGB(88, 196, 120),
 }
 
-DinerConfig.OnboardingLast = 7
+DinerConfig.OnboardingLast = 6
 DinerConfig.Onboarding = {
 	[1] = { id = "BuyIngredient", text = "Grab a raw patty from the Supply Crate", target = "SupplyCrate" },
 	[2] = { id = "Cook", text = "Cook the patty on the Grill, then grab it", target = "Grill" },
 	[3] = { id = "Prep", text = "Assemble the burger at the Prep Station", target = "PrepStation" },
-	[4] = { id = "Stock", text = "Place the burger on a Serving Counter plate [E]", target = "ServingCounter" },
-	[5] = { id = "Serve", text = "Serve a waiting customer [F]", target = "ServingCounter" },
-	[6] = { id = "Upgrade", text = "Buy your first upgrade", target = "UpgradeBoard" },
-	[7] = { id = "Done", text = "Keep serving and grow your diner!", target = nil },
+	[4] = { id = "Stock", text = "Place the burger on a Serving Counter plate [E] - customers grab it!", target = "ServingCounter" },
+	[5] = { id = "Upgrade", text = "Buy your first upgrade", target = "UpgradeBoard" },
+	[6] = { id = "Done", text = "Keep serving and grow your diner!", target = nil },
 }
-
-function DinerConfig.MarkerAt(elapsed: number, period: number): number
-	local cycle = (elapsed / period) % 2
-	if cycle > 1 then
-		cycle = 2 - cycle
-	end
-	return cycle
-end
 
 function DinerConfig.UpgradeCost(upgradeId: string, currentLevel: number): number?
 	local def = DinerConfig.Upgrades[upgradeId]

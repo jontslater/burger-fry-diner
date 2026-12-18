@@ -1,24 +1,19 @@
--- Server-authoritative cook sessions with timing-bar validation.
--- Flow: start cook -> timing bar -> food finishes and stays ON the station as
+-- Server-authoritative cook sessions driven by the station's floating countdown timer.
+-- Flow: start cook -> countdown runs out -> food finishes and stays ON the station as
 -- "ready" -> player grabs it off the station into their hands (inventory).
 -- Grill: RawPatty -> CookedPatty / PerfectPatty (assembled into a burger at the Prep Station).
 -- Fryer: RawPotato -> Fries / PerfectFries (goes straight onto the Serving Counter plates).
-local HttpService = game:GetService("HttpService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local DataManager = require(script.Parent.Parent.Core.DataManager)
 local InventoryService = require(script.Parent.Parent.Core.InventoryService)
 local UpgradeService = require(script.Parent.Parent.Core.UpgradeService)
-local AntiExploit = require(script.Parent.Parent.Core.AntiExploit)
 local OnboardingService = require(script.Parent.OnboardingService)
 local PlotService = require(script.Parent.PlotService)
 local PlotBuilder = require(script.Parent.PlotBuilder)
 local Visuals = require(script.Parent.Visuals)
 
-local Net = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Core"):WaitForChild("Net"))
-local DinerConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("DinerConfig"))
 
 local CookService = {}
 
@@ -205,7 +200,6 @@ function CookService.Cancel(player: Player, refund: boolean)
 			InventoryService.Add(player, "RawPotato", session.batch, stats.carryCapacity + 2)
 		end
 	end
-	Net.Event("CookCancelled"):FireClient(player)
 	refreshStation(player, session.station)
 end
 
@@ -318,61 +312,24 @@ function CookService.Start(player: Player, station: string): (boolean, string)
 		return false, "Unknown station"
 	end
 
+	-- Cook time comes straight from the station stats (Faster Grill / Double Fryer shorten it).
 	local session = {
-		id = HttpService:GenerateGUID(false),
 		station = station,
 		startedAt = os.clock(),
-		timeout = timeout + 1.6,
-		period = DinerConfig.Cook.Period,
+		timeout = timeout,
 		batch = batch,
 	}
 	sessions[player.UserId] = session
 
-	Net.Event("CookStarted"):FireClient(player, {
-		sessionId = session.id,
-		station = station,
-		period = session.period,
-		greenMin = DinerConfig.Cook.GreenMin,
-		greenMax = DinerConfig.Cook.GreenMax,
-		timeout = session.timeout,
-		batch = batch,
-	})
-
 	refreshStation(player, station)
 
 	task.delay(session.timeout, function()
-		local current = sessions[player.UserId]
-		if current and current.id == session.id then
+		if sessions[player.UserId] == session then
 			finish(player, false)
 		end
 	end)
 
 	return true, "Cooking"
-end
-
-function CookService.HandleHit(player: Player, sessionId: any)
-	if not AntiExploit.Allow(player, "CookHit", 6, 8) then
-		return
-	end
-	if not AntiExploit.IsString(sessionId, 64) then
-		AntiExploit.Reject(player, "bad cook session id")
-		return
-	end
-	local session = sessions[player.UserId]
-	if not session or session.id ~= sessionId then
-		return
-	end
-
-	local elapsed = os.clock() - session.startedAt
-	if elapsed < 0.15 or elapsed > session.timeout then
-		finish(player, false)
-		return
-	end
-
-	local marker = DinerConfig.MarkerAt(elapsed, session.period)
-	local grace = DinerConfig.Cook.LatencyGrace
-	local perfect = marker >= (DinerConfig.Cook.GreenMin - grace) and marker <= (DinerConfig.Cook.GreenMax + grace)
-	finish(player, perfect)
 end
 
 -- Player leaving: refund in-progress raw items and bank ready food into inventory

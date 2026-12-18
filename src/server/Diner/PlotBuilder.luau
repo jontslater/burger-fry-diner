@@ -305,17 +305,9 @@ function PlotBuilder.Build(plotId: number, origin: CFrame, accent: Color3): Mode
 		Decor.Plate(plates, counter, "Plate" .. i, x)
 	end
 
-	-- Stock and Serve used to share the E key on the same part, so Roblox only
-	-- ever showed "Serve Customer" and the counter could never be stocked.
-	-- Give each its own key and AlwaysShow so both are always visible.
+	-- Single prompt: meals placed on the plates are grabbed by waiting NPCs automatically.
 	local stockPrompt = Visuals.Prompt(counter, "StockFood", "Place on Plate", "Serving Counter  [E]")
-	stockPrompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
 	stockPrompt.KeyboardKeyCode = Enum.KeyCode.E
-	local servePrompt = Visuals.Prompt(counter, "ServeCustomer", "Serve Customer", "Serving Counter  [F]")
-	servePrompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
-	servePrompt.KeyboardKeyCode = Enum.KeyCode.F
-	servePrompt.GamepadKeyCode = Enum.KeyCode.ButtonY
-	servePrompt.UIOffset = Vector2.new(0, 70)
 
 	local upgradeBoard = Visuals.Part({
 		Name = "UpgradeBoard",

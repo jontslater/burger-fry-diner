@@ -39,7 +39,7 @@ function UpgradeService.GetStats(player: Player)
 	local counterLevel = UpgradeService.GetLevel(player, "BiggerCounter")
 	local premiumLevel = UpgradeService.GetLevel(player, "PremiumIngredients")
 	local tipLevel = UpgradeService.GetLevel(player, "TipJarBoost")
-	local helperLevel = UpgradeService.GetLevel(player, "AutoServerHelper")
+	local cashierLevel = UpgradeService.GetLevel(player, "AutoServerHelper")
 	local decorLevel = UpgradeService.GetLevel(player, "CozyDecorBoost")
 	local profile = DataManager.GetProfile(player)
 	local tier = if profile then (profile.tier or 1) else 1
@@ -53,9 +53,22 @@ function UpgradeService.GetStats(player: Player)
 		maxCustomers = DinerConfig.BaseMaxCustomers + counterLevel,
 		payoutMultiplier = 1 + premiumLevel * 0.15,
 		tipChance = math.min(0.85, DinerConfig.BaseTipChance + tipLevel * 0.12),
-		tipAmount = DinerConfig.BaseTipAmount + tipLevel * 2,
-		autoServe = helperLevel >= 1,
-		customerInterval = math.max(3.2, DinerConfig.BaseCustomerInterval - decorLevel * 1.1),
+		tipAmount = math.floor(
+			(DinerConfig.BaseTipAmount + tipLevel * 2)
+				* (if cashierLevel >= 1 or player:GetAttribute("Pass_AutoServe") == true
+					then 1 + DinerConfig.ExpressCashierTipBonus
+					else 1)
+				+ 0.5
+		),
+		-- AutoServerHelper upgrade id is kept for save compatibility; it is now Express Cashier.
+		expressCashier = cashierLevel >= 1 or player:GetAttribute("Pass_AutoServe") == true,
+		customerInterval = math.max(
+			2.4,
+			(DinerConfig.BaseCustomerInterval - decorLevel * 1.1)
+				* (if cashierLevel >= 1 or player:GetAttribute("Pass_AutoServe") == true
+					then DinerConfig.ExpressCashierIntervalMultiplier
+					else 1)
+		),
 		decorLevel = decorLevel,
 		tier = tier,
 		driveThruUnlocked = tier >= 2,

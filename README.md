@@ -9,7 +9,7 @@ This is a Roblox Luau/Rojo project, not a web app.
 - Rojo 7.8.0 project (`src/shared`, `src/server`, `src/client`)
 - Reusable server-authoritative core: data, cash, inventory, upgrades, monetization, anti-exploit, remotes, analytics
 - Procedural diner world that runs on a **blank Baseplate**
-- 6 player plots, cook timing bar, NPC customers, 7 upgrades + Drive-Thru tier-up
+- 6 player plots, station cook timers, NPC customers, 7 upgrades + Drive-Thru tier-up
 - Placeholder monetization IDs (`0`) until the experience is published
 
 ## Windows setup (DESKTOP-SEGEUJS)
@@ -101,8 +101,8 @@ Published servers always use DataStores. Session locking, retries, `BindToClose`
 ## First-session loop
 
 1. You spawn on your plot (`<Name>'s Diner`).
-2. Follow the glowing arrow: Supply Crate → Grill → Prep Station → Serving Counter plates [E] → Serve [F] → first upgrade (fries: Supply Crate → Fryer → Serving Counter plates).
-3. Cooking opens a timing bar. Hit the green zone for **PERFECT!** (+50% payout).
+2. Follow the glowing arrow: Supply Crate → Grill → Prep Station → Serving Counter plates [E] (waiting customers grab their meal automatically) → first upgrade (fries: Supply Crate → Fryer → Serving Counter plates).
+3. Cooking runs on the station's floating countdown timer; grab the food when it shows READY.
 4. Buy upgrades from the HUD or the plot Upgrade Board.
 5. Save $450 and buy **Drive-Thru Window** to unlock Tier 2 cars.
 
@@ -124,7 +124,7 @@ src/client/          -> StarterPlayer.StarterPlayerScripts.Client
 | `src/shared/Core/Net.luau` | RemoteEvent registry |
 | `src/shared/Config/` | Diner balance + monetization placeholders |
 | `src/server/Diner/` | World gen, plots, cooking, customers |
-| `src/client/Diner/` | HUD, timing bar, onboarding beam |
+| `src/client/Diner/` | HUD, onboarding beam |
 
 ## CI and publishing
 

@@ -1,4 +1,4 @@
--- NPC customers, drive-thru cars, payouts, and the auto-server helper.
+-- NPC customers, drive-thru cars, payouts, and NPC auto-grab from the Serving Counter plates.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -11,7 +11,6 @@ local AnalyticsService = require(script.Parent.Parent.Core.AnalyticsService)
 local PlotService = require(script.Parent.PlotService)
 local PlotBuilder = require(script.Parent.PlotBuilder)
 local NpcFactory = require(script.Parent.NpcFactory)
-local OnboardingService = require(script.Parent.OnboardingService)
 
 local DinerConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("DinerConfig"))
 local Net = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Core"):WaitForChild("Net"))
@@ -31,7 +30,6 @@ local function stateFor(plotId: number)
 		state = {
 			customers = {},
 			cars = {},
-			helper = nil,
 			running = false,
 		}
 		runtime[plotId] = state
@@ -44,7 +42,7 @@ local function pickOrder(driveThru: boolean)
 	return list[math.random(1, #list)]
 end
 
-local function payoutFor(player: Player, consumed: { string }, driveThru: boolean): (number, boolean)
+local function payoutFor(player: Player, consumed: { string }, driveThru: boolean): (number, boolean, number)
 	local stats = UpgradeService.GetStats(player)
 	local total = 0
 	local perfect = false
@@ -80,12 +78,12 @@ local function payoutFor(player: Player, consumed: { string }, driveThru: boolea
 		total = math.floor(total * DinerConfig.VipPayoutMultiplier + 0.5)
 	end
 
-	local tipped = false
+	local tip = 0
 	if math.random() < stats.tipChance then
-		total += stats.tipAmount
-		tipped = true
+		tip = stats.tipAmount
+		total += tip
 	end
-	return total, tipped or perfect
+	return total, tip > 0 or perfect, tip
 end
 
 local function recordSale(player: Player, amount: number)
@@ -101,7 +99,6 @@ local function recordSale(player: Player, amount: number)
 		AnalyticsService.Custom(player, "FirstSale", amount)
 	end
 	DataManager.MarkDirty(player)
-	OnboardingService.Advance(player, "Serve")
 	if onServed then
 		onServed(player)
 	end
@@ -125,38 +122,36 @@ function CustomerService.HasWaiting(player: Player, driveThru: boolean): boolean
 	return waitingCustomer(stateFor(plotId), driveThru) ~= nil
 end
 
-function CustomerService.TryServe(player: Player, driveThru: boolean): (boolean, string)
-	local plot = PlotService.GetPlot(player)
-	local plotId = PlotService.GetPlotId(player)
-	if not plot or not plotId then
-		return false, "No diner assigned"
-	end
-	local state = stateFor(plotId)
-	local entry = waitingCustomer(state, driveThru)
-	if not entry then
-		return false, if driveThru then "No car waiting" else "No customer waiting"
-	end
+-- Serves one waiting entry (NPC customer or drive-thru car) from the plated stock.
+local function serveEntry(player: Player, plot: Model, state, entry, driveThru: boolean): boolean
 	if not InventoryService.HasOrderStock(player, entry.order.needs) then
-		return false, "Counter is missing that order"
+		return false
 	end
 	local consumed = InventoryService.ConsumeOrderStock(player, entry.order.needs)
 	if not consumed then
-		return false, "Could not take food from the counter"
+		return false
 	end
 
-	local amount = payoutFor(player, consumed, driveThru)
+	local amount, _, tip = payoutFor(player, consumed, driveThru)
 	CurrencyService.Add(player, amount, if driveThru then "DriveThruSale" else "Sale")
 	recordSale(player, amount)
 
 	entry.waiting = false
 	NpcFactory.SetOrderText(entry.model, "Yum! +" .. tostring(amount))
+	-- The grabbed meal disappears from its plate.
 	PlotBuilder.RefreshStock(plot, InventoryService.GetStock(player))
 
+	local who = if driveThru then "Drive-thru car" else "Customer"
+	local text = who .. " grabbed " .. tostring(entry.order.label) .. "  +$" .. tostring(amount)
+	if tip > 0 then
+		text ..= " (incl. $" .. tostring(tip) .. " tip)"
+	end
 	Net.Event("Feedback"):FireClient(player, {
 		kind = "Sale",
-		text = "+$" .. tostring(amount),
+		text = text,
 		perfect = false,
 	})
+
 
 	task.spawn(function()
 		if driveThru then
@@ -194,7 +189,49 @@ function CustomerService.TryServe(player: Player, driveThru: boolean): (boolean,
 		end
 	end)
 
+	return true
+end
+
+function CustomerService.TryServe(player: Player, driveThru: boolean): (boolean, string)
+	local plot = PlotService.GetPlot(player)
+	local plotId = PlotService.GetPlotId(player)
+	if not plot or not plotId then
+		return false, "No diner assigned"
+	end
+	local state = stateFor(plotId)
+	local entry = waitingCustomer(state, driveThru)
+	if not entry then
+		return false, if driveThru then "No car waiting" else "No customer waiting"
+	end
+	if not InventoryService.HasOrderStock(player, entry.order.needs) then
+		return false, "Counter is missing that order"
+	end
+	if not serveEntry(player, plot, state, entry, driveThru) then
+		return false, "Could not take food from the counter"
+	end
 	return true, "Served"
+end
+
+-- NPC auto-grab: every waiting walk-up customer whose order matches food on the
+-- Serving Counter plates takes it, pays (cash + tip), and leaves happy.
+-- Called when food is plated and whenever a customer reaches the counter.
+function CustomerService.AutoGrabPlates(player: Player): number
+	local plot = PlotService.GetPlot(player)
+	local plotId = PlotService.GetPlotId(player)
+	if not plot or not plotId or not player.Parent then
+		return 0
+	end
+	local state = stateFor(plotId)
+	local served = 0
+	-- Copy so departures that remove entries don't disturb the iteration.
+	for _, entry in table.clone(state.customers) do
+		if entry.waiting and entry.model and entry.model.Parent then
+			if serveEntry(player, plot, state, entry, false) then
+				served += 1
+			end
+		end
+	end
+	return served
 end
 
 local function spawnCustomer(player: Player, plot: Model, state)
@@ -218,6 +255,8 @@ local function spawnCustomer(player: Player, plot: Model, state)
 			return
 		end
 		entry.waiting = true
+		-- Matching food already on a plate? Grab it right away.
+		CustomerService.AutoGrabPlates(player)
 		local patience = 50
 		local t0 = os.clock()
 		while entry.waiting and model.Parent and os.clock() - t0 < patience do
@@ -284,24 +323,6 @@ local function spawnCar(player: Player, plot: Model, state)
 	end)
 end
 
-local function ensureHelper(player: Player, plot: Model, state)
-	local stats = UpgradeService.GetStats(player)
-	local wantsHelper = stats.autoServe or MonetizationService.Owns(player, "AutoServe")
-	if wantsHelper and (not state.helper or not state.helper.Parent) then
-		local spot = PlotBuilder.GetMarker(plot, "HelperSpot")
-		local npcs = plot:FindFirstChild("Npcs")
-		if spot and npcs then
-			local helper = NpcFactory.CreateHelper(spot.CFrame + Vector3.new(0, 2, 0))
-			helper.Parent = npcs
-			NpcFactory.ClaimServer(helper)
-			state.helper = helper
-		end
-	elseif not wantsHelper and state.helper then
-		state.helper:Destroy()
-		state.helper = nil
-	end
-end
-
 function CustomerService.StartPlot(player: Player)
 	local plot = PlotService.GetPlot(player)
 	local plotId = PlotService.GetPlotId(player)
@@ -322,20 +343,17 @@ function CustomerService.StartPlot(player: Player)
 		end
 		while state.running and player.Parent do
 			local stats = UpgradeService.GetStats(player)
-			ensureHelper(player, plot, state)
+			-- Safety net: catch any plated match an event might have missed.
+			CustomerService.AutoGrabPlates(player)
 			if #state.customers < stats.maxCustomers then
 				spawnCustomer(player, plot, state)
 			end
 			if stats.driveThruUnlocked and #state.cars < 1 then
 				spawnCar(player, plot, state)
 			end
-			if (stats.autoServe or MonetizationService.Owns(player, "AutoServe")) then
-				if CustomerService.HasWaiting(player, false) then
-					CustomerService.TryServe(player, false)
-				end
-				if stats.driveThruUnlocked and CustomerService.HasWaiting(player, true) then
-					CustomerService.TryServe(player, true)
-				end
+			if stats.driveThruUnlocked and stats.expressCashier and CustomerService.HasWaiting(player, true) then
+				-- Express Cashier also hands drive-thru orders out the window.
+				CustomerService.TryServe(player, true)
 			end
 			task.wait(stats.customerInterval)
 		end
@@ -361,9 +379,6 @@ function CustomerService.StopPlot(player: Player)
 		if entry.model then
 			entry.model:Destroy()
 		end
-	end
-	if state.helper then
-		state.helper:Destroy()
 	end
 	runtime[plotId] = nil
 end

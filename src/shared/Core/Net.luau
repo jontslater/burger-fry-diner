@@ -10,9 +10,6 @@ Net.FolderName = "Remotes"
 
 Net.Events = {
 	"PlayerState",
-	"CookStarted",
-	"CookHit",
-	"CookCancelled",
 	"Feedback",
 	"BuyUpgrade",
 	"BuyTier",

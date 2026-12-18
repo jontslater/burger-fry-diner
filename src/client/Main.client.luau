@@ -6,7 +6,6 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared:WaitForChild("Core"):WaitForChild("Net"))
 
 local Hud = require(script.Parent.Diner.Hud)
-local TimingBar = require(script.Parent.Diner.TimingBar)
 local Onboarding = require(script.Parent.Diner.Onboarding)
 local Feedback = require(script.Parent.Diner.Feedback)
 
@@ -14,7 +13,6 @@ Net.Wait()
 
 local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 local gui = Hud.Mount(playerGui)
-TimingBar.Mount(gui)
 Feedback.Mount(gui)
 Onboarding.Start()
 
@@ -24,16 +22,6 @@ Net.Event("PlayerState").OnClientEvent:Connect(function(state)
 	end
 	Hud.ApplyState(state)
 	Onboarding.SetStep(state.onboardingStep or 1)
-end)
-
-Net.Event("CookStarted").OnClientEvent:Connect(function(payload)
-	if typeof(payload) == "table" then
-		TimingBar.Start(payload)
-	end
-end)
-
-Net.Event("CookCancelled").OnClientEvent:Connect(function()
-	TimingBar.Cancel()
 end)
 
 Net.Event("Feedback").OnClientEvent:Connect(function(payload)

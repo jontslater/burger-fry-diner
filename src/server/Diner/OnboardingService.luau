@@ -12,11 +12,10 @@ local STEP_BY_ACTION = {
 	Cook = 2,
 	Prep = 3,
 	Stock = 4,
-	Serve = 5,
-	Upgrade = 6,
+	Upgrade = 5,
 }
 
-local LAST_STEP = DinerConfig.OnboardingLast or 7
+local LAST_STEP = DinerConfig.OnboardingLast or 6
 
 function OnboardingService.GetStep(player: Player): number
 	local profile = DataManager.GetProfile(player)
@@ -47,8 +46,6 @@ function OnboardingService.Advance(player: Player, action: string)
 		AnalyticsService.Funnel(player, "Cooked")
 	elseif action == "Stock" then
 		AnalyticsService.Funnel(player, "Stocked")
-	elseif action == "Serve" then
-		AnalyticsService.Funnel(player, "FirstSale")
 	elseif action == "Upgrade" then
 		AnalyticsService.Funnel(player, "FirstUpgrade")
 	end

@@ -108,7 +108,7 @@ local function stockFood(player: Player, plot: Model)
 				feedback(player, "No finished food in your hands")
 			end
 		elseif usedBefore >= capacity then
-			feedback(player, "All plates are full! Serve a customer [F] first")
+			feedback(player, "All plates are full! Customers grab plated food automatically")
 		else
 			feedback(player, "Couldn't plate that food")
 		end
@@ -116,8 +116,15 @@ local function stockFood(player: Player, plot: Model)
 	end
 	PlotBuilder.RefreshStock(plot, InventoryService.GetStock(player))
 	OnboardingService.Advance(player, "Stock")
+	-- Waiting NPC customers grab matching plated meals right away.
+	local grabbed = CustomerService.AutoGrabPlates(player)
 	local used = InventoryService.StockUsed(player)
 	local left = heldFinished(player)
+	if grabbed > 0 and used == 0 and left == 0 then
+		-- The sale toast ("Customer grabbed ... +$X") already covers this; don't stack another popup.
+		notify(player)
+		return
+	end
 	local text = "Plated " .. tostring(moved) .. " meal(s)  ·  plates " .. tostring(used) .. "/" .. tostring(capacity)
 	if left > 0 then
 		text ..= "  ·  plates full, " .. tostring(left) .. " still in hand"
@@ -165,13 +172,6 @@ local function handlePrompt(prompt: ProximityPrompt, player: Player)
 		end
 	elseif name == "StockFood" then
 		stockFood(player, plot)
-	elseif name == "ServeCustomer" then
-		local ok, message = CustomerService.TryServe(player, false)
-		if not ok then
-			feedback(player, message)
-		else
-			notify(player)
-		end
 	elseif name == "ServeDriveThru" then
 		local ok, message = CustomerService.TryServe(player, true)
 		if not ok then

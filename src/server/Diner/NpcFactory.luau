@@ -112,16 +112,6 @@ function NpcFactory.SetOrderText(model: Model, text: string)
 	end
 end
 
-function NpcFactory.CreateHelper(position: CFrame): Model
-	local helper = NpcFactory.CreateCustomer("Helper", position)
-	NpcFactory.SetOrderText(helper, "Helper")
-	local torso = helper:FindFirstChild("Torso")
-	if torso and torso:IsA("BasePart") then
-		torso.Color = Color3.fromRGB(255, 236, 150)
-	end
-	return helper
-end
-
 function NpcFactory.CreateCar(position: CFrame, color: Color3?): Model
 	local model = Instance.new("Model")
 	model.Name = "DriveThruCar"

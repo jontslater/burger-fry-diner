@@ -22,6 +22,13 @@ DataManager.Init({
 				data.onboardingStep = math.min(7, data.onboardingStep + 1)
 			end
 		end
+		if (data.version or 1) < 3 then
+			-- v3 removed the manual "Serve [F]" step (customers now grab plated food
+			-- themselves). Old: 5 Serve, 6 Upgrade, 7 Done -> new: 5 Upgrade, 6 Done.
+			if typeof(data.onboardingStep) == "number" and data.onboardingStep >= 5 then
+				data.onboardingStep = math.min(6, data.onboardingStep - 1)
+			end
+		end
 		data.version = DinerConfig.ProfileVersion
 		return data
 	end,

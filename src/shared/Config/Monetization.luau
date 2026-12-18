@@ -12,8 +12,8 @@ local Monetization = {
 		AutoServe = {
 			id = 0, -- PLACEHOLDER: Auto-Serve game pass
 			key = "AutoServe",
-			name = "Auto-Serve",
-			description = "A helper automatically serves waiting customers.",
+			name = "Express Cashier",
+			description = "Customers tip 30% more and arrive 25% faster, and drive-thru cars are served automatically.",
 			kind = "Pass",
 		},
 		VIP = {
