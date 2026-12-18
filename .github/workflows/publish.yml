@@ -1,0 +1,97 @@
+# Manual Open Cloud place publish.
+# Requires a USER-owned API key (group keys cannot be granted publish) with:
+#   universe:publish          — live publish
+#   universe-places:write     — save an unpublished version
+# Store the key as the GitHub Actions secret ROBLOX_API_KEY.
+# Store the Place ID as ROBLOX_PLACE_ID (or pass it as a workflow input).
+name: Publish Place
+
+on:
+  workflow_dispatch:
+    inputs:
+      place_id:
+        description: "Place ID to update (defaults to secret ROBLOX_PLACE_ID)"
+        required: false
+        type: string
+      publish:
+        description: "Publish live (true) or save an unpublished version (false)"
+        required: true
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rojo 7.8.0
+        run: |
+          curl -fsSL -o rojo.zip https://github.com/rojo-rbx/rojo/releases/download/v7.8.0/rojo-7.8.0-linux-x86_64.zip
+          unzip -o rojo.zip
+          sudo mv rojo /usr/local/bin/rojo
+          rojo --version
+
+      - name: Build place
+        run: rojo build -o build.rbxl
+
+      - name: Upload via Open Cloud Assets API
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          ROBLOX_PLACE_ID: ${{ inputs.place_id || secrets.ROBLOX_PLACE_ID }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ROBLOX_API_KEY}" ]; then
+            echo "Missing secret ROBLOX_API_KEY"
+            exit 1
+          fi
+          if [ -z "${ROBLOX_PLACE_ID}" ]; then
+            echo "Missing Place ID (input place_id or secret ROBLOX_PLACE_ID)"
+            exit 1
+          fi
+
+          if [ "${PUBLISH}" = "true" ]; then
+            PUBLISHED_JSON=true
+            echo "Publishing live. API key needs universe:publish."
+          else
+            PUBLISHED_JSON=false
+            echo "Saving unpublished version. API key needs universe-places:write."
+          fi
+
+          RESPONSE=$(curl -sS --fail-with-body --location --request PATCH \
+            "https://apis.roblox.com/assets/v1/assets/${ROBLOX_PLACE_ID}" \
+            --header "x-api-key: ${ROBLOX_API_KEY}" \
+            --form "request={\"assetId\": ${ROBLOX_PLACE_ID}, \"assetType\": \"Place\", \"published\": ${PUBLISHED_JSON}}" \
+            --form "fileContent=@build.rbxl;type=application/octet-stream")
+
+          echo "${RESPONSE}"
+          OPERATION_PATH=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["path"])' <<< "${RESPONSE}")
+          OPERATION_ID="${OPERATION_PATH#operations/}"
+
+          for i in $(seq 1 30); do
+            STATUS=$(curl -sS --fail-with-body \
+              "https://apis.roblox.com/assets/v1/operations/${OPERATION_ID}" \
+              --header "x-api-key: ${ROBLOX_API_KEY}")
+            echo "${STATUS}"
+            DONE=$(python3 -c 'import json,sys; print(json.load(sys.stdin).get("done", False))' <<< "${STATUS}")
+            if [ "${DONE}" = "True" ]; then
+              python3 - <<'PY' <<< "${STATUS}"
+          import json, sys
+          payload = json.load(sys.stdin)
+          if payload.get("error"):
+              raise SystemExit(f"Open Cloud operation failed: {payload['error']}")
+          response = payload.get("response") or {}
+          print(f"revisionId={response.get('revisionId')} isPublished={response.get('isPublished')}")
+          PY
+              exit 0
+            fi
+            sleep 4
+          done
+
+          echo "Timed out waiting for Open Cloud operation ${OPERATION_ID}"
+          exit 1

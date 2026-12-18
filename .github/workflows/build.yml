@@ -1,0 +1,25 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  rojo-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rojo 7.8.0
+        run: |
+          curl -fsSL -o rojo.zip https://github.com/rojo-rbx/rojo/releases/download/v7.8.0/rojo-7.8.0-linux-x86_64.zip
+          unzip -o rojo.zip
+          sudo mv rojo /usr/local/bin/rojo
+          rojo --version
+
+      - name: Build place
+        run: rojo build -o build.rbxl
+
+      - name: Confirm artifact
+        run: test -s build.rbxl

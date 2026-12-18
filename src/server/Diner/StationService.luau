@@ -1,0 +1,176 @@
+-- Binds plot ProximityPrompts to server-authoritative diner actions.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local CurrencyService = require(script.Parent.Parent.Core.CurrencyService)
+local InventoryService = require(script.Parent.Parent.Core.InventoryService)
+local UpgradeService = require(script.Parent.Parent.Core.UpgradeService)
+local AntiExploit = require(script.Parent.Parent.Core.AntiExploit)
+local PlotService = require(script.Parent.PlotService)
+local PlotBuilder = require(script.Parent.PlotBuilder)
+local CookService = require(script.Parent.CookService)
+local CustomerService = require(script.Parent.CustomerService)
+local OnboardingService = require(script.Parent.OnboardingService)
+
+local DinerConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("DinerConfig"))
+local Net = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Core"):WaitForChild("Net"))
+
+local StationService = {}
+
+local onChanged: ((Player) -> ())? = nil
+
+function StationService.OnChanged(callback: (Player) -> ())
+	onChanged = callback
+end
+
+local function notify(player: Player)
+	if onChanged then
+		onChanged(player)
+	end
+end
+
+local function feedback(player: Player, text: string, kind: string?)
+	Net.Event("Feedback"):FireClient(player, {
+		kind = kind or "Info",
+		text = text,
+	})
+end
+
+local function plotFromPrompt(prompt: ProximityPrompt): Model?
+	local current: Instance? = prompt.Parent
+	while current and current ~= Workspace do
+		if current:IsA("Model") and current:GetAttribute("PlotId") ~= nil then
+			return current
+		end
+		current = current.Parent
+	end
+	return nil
+end
+
+local function guard(player: Player, plot: Model, station: BasePart?): boolean
+	if not PlotService.OwnsPlot(player, plot) then
+		feedback(player, "That's not your diner!")
+		return false
+	end
+	if station and not AntiExploit.IsNearPart(player, station, DinerConfig.InteractDistance) then
+		AntiExploit.Reject(player, "too far from station")
+		return false
+	end
+	return true
+end
+
+local function buyIngredient(player: Player, itemId: string)
+	local item = DinerConfig.Items[itemId]
+	if not item then
+		return
+	end
+	local stats = UpgradeService.GetStats(player)
+	if InventoryService.CarryUsed(player) >= stats.carryCapacity then
+		feedback(player, "Hands full!")
+		return
+	end
+	if not CurrencyService.Spend(player, item.buyCost, "Buy_" .. itemId) then
+		feedback(player, "Not enough cash")
+		return
+	end
+	if not InventoryService.Add(player, itemId, 1, stats.carryCapacity) then
+		CurrencyService.Add(player, item.buyCost, "Refund")
+		feedback(player, "Hands full!")
+		return
+	end
+	OnboardingService.Advance(player, "BuyIngredient")
+	feedback(player, "Got " .. item.name)
+	notify(player)
+end
+
+local function stockFood(player: Player, plot: Model)
+	local stats = UpgradeService.GetStats(player)
+	local moved = InventoryService.MoveCookedToStock(player, stats.stockCapacity)
+	if moved <= 0 then
+		feedback(player, "Cook something first")
+		return
+	end
+	PlotBuilder.RefreshStock(plot, InventoryService.GetStock(player))
+	OnboardingService.Advance(player, "Stock")
+	feedback(player, "Stocked " .. tostring(moved) .. " item(s)")
+	notify(player)
+end
+
+local function handlePrompt(prompt: ProximityPrompt, player: Player)
+	if not AntiExploit.Allow(player, "Prompt", 8, 12) then
+		return
+	end
+	local plot = plotFromPrompt(prompt)
+	if not plot then
+		return
+	end
+	local station = if prompt.Parent and prompt.Parent:IsA("BasePart") then prompt.Parent else nil
+	if not guard(player, plot, station) then
+		return
+	end
+
+	local name = prompt.Name
+	if name == "BuyPatty" then
+		buyIngredient(player, "RawPatty")
+	elseif name == "BuyPotato" then
+		buyIngredient(player, "RawPotato")
+	elseif name == "CookBurger" then
+		local ok, message = CookService.Start(player, "Grill")
+		if not ok then
+			feedback(player, message)
+		end
+	elseif name == "CookFries" then
+		local ok, message = CookService.Start(player, "Fryer")
+		if not ok then
+			feedback(player, message)
+		end
+	elseif name == "StockFood" then
+		stockFood(player, plot)
+	elseif name == "ServeCustomer" then
+		local ok, message = CustomerService.TryServe(player, false)
+		if not ok then
+			feedback(player, message)
+		else
+			notify(player)
+		end
+	elseif name == "ServeDriveThru" then
+		local ok, message = CustomerService.TryServe(player, true)
+		if not ok then
+			feedback(player, message)
+		else
+			notify(player)
+		end
+	elseif name == "OpenUpgrades" then
+		Net.Event("OpenUpgrades"):FireClient(player)
+	end
+end
+
+function StationService.BindWorld()
+	local world = Workspace:WaitForChild("DinerWorld")
+	local plots = world:WaitForChild("Plots")
+	for _, plot in plots:GetChildren() do
+		if plot:IsA("Model") then
+			for _, inst in plot:GetDescendants() do
+				if inst:IsA("ProximityPrompt") then
+					inst.Triggered:Connect(function(player)
+						handlePrompt(inst, player)
+					end)
+				end
+			end
+		end
+	end
+end
+
+function StationService.RefreshPlot(player: Player)
+	local plot = PlotService.GetPlot(player)
+	if not plot then
+		return
+	end
+	local stats = UpgradeService.GetStats(player)
+	PlotBuilder.SetDriveThruVisible(plot, stats.driveThruUnlocked)
+	PlotBuilder.SetDecorLevel(plot, stats.decorLevel)
+	PlotBuilder.RefreshStock(plot, InventoryService.GetStock(player))
+	PlotBuilder.SetOwnerLabel(plot, player.DisplayName .. "'s Diner", player:GetAttribute("Pass_VIP") == true)
+end
+
+return StationService

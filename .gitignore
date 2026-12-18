@@ -1,0 +1,22 @@
+# Roblox place files
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxm
+*.rbxmx
+
+# Rojo
+sourcemap.json
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*~
+.vscode/
+.idea/
+*.log
+
+# Tool caches
+.rokit/
