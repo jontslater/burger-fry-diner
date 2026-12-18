@@ -114,14 +114,17 @@ local function handlePrompt(prompt: ProximityPrompt, player: Player)
 		buyIngredient(player, "RawPatty")
 	elseif name == "BuyPotato" then
 		buyIngredient(player, "RawPotato")
-	elseif name == "CookBurger" then
-		local ok, message = CookService.Start(player, "Grill")
-		if not ok then
-			feedback(player, message)
-		end
-	elseif name == "CookFries" then
-		local ok, message = CookService.Start(player, "Fryer")
-		if not ok then
+	elseif name == "CookBurger" or name == "CookFries" then
+		local cookStation = if name == "CookBurger" then "Grill" else "Fryer"
+		local wasReady = CookService.HasReady(player, cookStation)
+		local ok, message = CookService.Start(player, cookStation)
+		if wasReady then
+			-- Grabbing finished food off the station: always tell the player the result.
+			feedback(player, message, if ok then "Success" else "Info")
+			if ok then
+				notify(player)
+			end
+		elseif not ok then
 			feedback(player, message)
 		end
 	elseif name == "StockFood" then

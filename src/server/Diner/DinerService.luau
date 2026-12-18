@@ -174,12 +174,16 @@ function DinerService.Init()
 	MonetizationService.OnChanged(function(player)
 		DinerService.PushState(player)
 	end)
-	CookService.OnFinished(function(player, perfect, _station)
+	CookService.OnFinished(function(player, perfect, station)
+		local where = if station == "Grill" then "Grill" else "Fryer"
 		if perfect then
-			feedback(player, "PERFECT!", "Perfect")
+			feedback(player, "PERFECT! Ready on the " .. where .. " - grab it!", "Perfect")
 		else
-			feedback(player, "Cooked!", "Info")
+			feedback(player, "Ready on the " .. where .. " - grab it!", "Info")
 		end
+		DinerService.PushState(player)
+	end)
+	CookService.OnCollected(function(player, _station)
 		DinerService.PushState(player)
 	end)
 	CustomerService.OnServed(function(player)

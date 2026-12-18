@@ -2,6 +2,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Visuals = require(script.Parent.Visuals)
+local Decor = require(script.Parent.Decor)
 local DinerConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("DinerConfig"))
 
 local PlotBuilder = {}
@@ -182,23 +183,44 @@ function PlotBuilder.Build(plotId: number, origin: CFrame, accent: Color3): Mode
 
 	local crate = Visuals.Part({
 		Name = "SupplyCrate",
-		Size = Vector3.new(4, 3, 3),
+		Size = Vector3.new(5.2, 3, 3),
 		Color = Color3.fromRGB(176, 122, 64),
 		Material = Enum.Material.Wood,
-		CFrame = cf(origin, -10, 2.7, 12),
+		CFrame = cf(origin, -9.6, 2.7, 12),
 		Parent = plot,
 	})
 	Visuals.Billboard(crate, "Supply Crate", Vector2.new(160, 32), Color3.fromRGB(255, 236, 180))
-	Visuals.Prompt(crate, "BuyPatty", "Buy Patty ($" .. DinerConfig.Items.RawPatty.buyCost .. ")", "Supply Crate")
-	local potatoPrompt = Visuals.Prompt(crate, "BuyPotato", "Buy Potato ($" .. DinerConfig.Items.RawPotato.buyCost .. ")", "Supply Crate")
-	potatoPrompt.UIOffset = Vector2.new(0, 40)
+	Decor.Crate(plot, crate)
+
+	-- Two open bins on top of the crate, one per ingredient. Each bin has its own
+	-- prompt on its own key (E = patty, F = potato) and AlwaysShow exclusivity, so
+	-- both are always visible and either can be bought reliably.
+	local pattyBin = Decor.SupplyBin(plot, crate, "PattyBin", -1.3, "Raw Patties", Color3.fromRGB(214, 104, 104))
+	local pattyPrompt = Visuals.Prompt(pattyBin, "BuyPatty", "Buy Patty ($" .. DinerConfig.Items.RawPatty.buyCost .. ")", "Patty Bin  [E]")
+	pattyPrompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
+	pattyPrompt.KeyboardKeyCode = Enum.KeyCode.E
+	for i = 1, 2 do
+		local pattyModel = Visuals.PattyModel()
+		pattyModel.Parent = pattyBin
+		Visuals.SetModelCFrame(pattyModel, pattyBin.CFrame * CFrame.new(0, 0.45 + (i - 1) * 0.27, 0))
+	end
+
+	local potatoBin = Decor.SupplyBin(plot, crate, "PotatoBin", 1.3, "Potatoes", Color3.fromRGB(214, 170, 104))
+	local potatoPrompt = Visuals.Prompt(potatoBin, "BuyPotato", "Buy Potato ($" .. DinerConfig.Items.RawPotato.buyCost .. ")", "Potato Bin  [F]")
+	potatoPrompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
+	potatoPrompt.KeyboardKeyCode = Enum.KeyCode.F
+	for i = 1, 3 do
+		local potato = Visuals.PotatoModel()
+		potato.Parent = potatoBin
+		Visuals.SetModelCFrame(potato, potatoBin.CFrame * CFrame.new(-0.45 + (i - 1) * 0.45, 0.5, if i == 2 then 0.2 else -0.15))
+	end
 
 	local grill = Visuals.Part({
 		Name = "Grill",
 		Size = Vector3.new(5, 2.4, 3),
 		Color = Color3.fromRGB(70, 74, 82),
 		Material = Enum.Material.Metal,
-		CFrame = cf(origin, -4, 2.4, 13),
+		CFrame = cf(origin, -3.4, 2.4, 13),
 		Parent = plot,
 	})
 	Visuals.Part({
@@ -206,11 +228,13 @@ function PlotBuilder.Build(plotId: number, origin: CFrame, accent: Color3): Mode
 		Size = Vector3.new(4.2, 0.2, 2.2),
 		Color = Color3.fromRGB(255, 120, 60),
 		Material = Enum.Material.Neon,
-		CFrame = cf(origin, -4, 3.7, 13),
+		CFrame = cf(origin, -3.4, 3.7, 13),
 		Parent = plot,
 		CanCollide = false,
 	})
+	Decor.Grill(plot, grill)
 	Visuals.Billboard(grill, "Burger Grill", Vector2.new(150, 32), Color3.fromRGB(255, 190, 140))
+	Visuals.CookTimer(grill)
 	Visuals.Prompt(grill, "CookBurger", "Cook Burger", "Grill")
 
 	local fryer = Visuals.Part({
@@ -225,13 +249,19 @@ function PlotBuilder.Build(plotId: number, origin: CFrame, accent: Color3): Mode
 		Name = "Oil",
 		Size = Vector3.new(3.4, 0.2, 2.1),
 		Color = Color3.fromRGB(240, 196, 64),
-		Material = Enum.Material.Neon,
+		Material = Enum.Material.SmoothPlastic,
 		CFrame = cf(origin, 4.5, 3.9, 13),
 		Parent = plot,
 		CanCollide = false,
 	})
+	Decor.Fryer(plot, fryer)
 	Visuals.Billboard(fryer, "Fryer Station", Vector2.new(150, 32), Color3.fromRGB(255, 230, 140))
+	Visuals.CookTimer(fryer)
 	Visuals.Prompt(fryer, "CookFries", "Cook Fries", "Fryer")
+
+	local readyFood = Instance.new("Folder")
+	readyFood.Name = "ReadyFood"
+	readyFood.Parent = plot
 
 	local counter = Visuals.Part({
 		Name = "ServingCounter",

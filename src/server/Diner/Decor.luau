@@ -1,0 +1,288 @@
+-- Lightweight visual polish built only from basic Roblox parts
+-- (blocks, cylinders, balls, wedges). No meshes.
+local Visuals = require(script.Parent.Visuals)
+
+local Decor = {}
+
+local function deco(props: { [string]: any }): Part
+	local p = Visuals.Part(props)
+	p.CanCollide = false
+	p.CanQuery = false
+	return p
+end
+
+-- Cylinder standing upright (axis along Y). props.CFrame is the desired pose.
+local function uprightCylinder(props: { [string]: any }): Part
+	local p = deco(props)
+	p.Shape = Enum.PartType.Cylinder
+	p.CFrame = (props.CFrame or CFrame.new()) * CFrame.Angles(0, 0, math.rad(90))
+	return p
+end
+
+-- Cylinder lying along Z (front-to-back), e.g. knobs facing the player.
+local function knob(props: { [string]: any }): Part
+	local p = deco(props)
+	p.Shape = Enum.PartType.Cylinder
+	p.CFrame = (props.CFrame or CFrame.new()) * CFrame.Angles(0, math.rad(90), 0)
+	return p
+end
+
+local function ball(props: { [string]: any }): Part
+	local p = deco(props)
+	p.Shape = Enum.PartType.Ball
+	return p
+end
+
+local WOOD_DARK = Color3.fromRGB(120, 78, 42)
+local WOOD_LIGHT = Color3.fromRGB(206, 154, 92)
+local STEEL = Color3.fromRGB(150, 154, 162)
+local DARK = Color3.fromRGB(42, 44, 50)
+
+function Decor.Crate(plot: Model, crate: BasePart)
+	local c = crate.CFrame
+	local sx, sy, sz = crate.Size.X, crate.Size.Y, crate.Size.Z
+	-- Corner posts
+	for _, dx in { -1, 1 } do
+		for _, dz in { -1, 1 } do
+			deco({
+				Name = "CratePost",
+				Size = Vector3.new(0.3, sy + 0.1, 0.3),
+				Color = WOOD_DARK,
+				Material = Enum.Material.Wood,
+				CFrame = c * CFrame.new(dx * (sx / 2 - 0.12), 0, dz * (sz / 2 - 0.12)),
+				Parent = plot,
+			})
+		end
+	end
+	-- Horizontal plank seams on front and back, plus a top rim
+	for _, dz in { -1, 1 } do
+		for _, dy in { -0.5, 0.5 } do
+			deco({
+				Name = "CratePlank",
+				Size = Vector3.new(sx - 0.4, 0.1, 0.06),
+				Color = WOOD_DARK,
+				Material = Enum.Material.Wood,
+				CFrame = c * CFrame.new(0, dy, dz * (sz / 2 + 0.02)),
+				Parent = plot,
+			})
+		end
+	end
+	deco({
+		Name = "CrateRim",
+		Size = Vector3.new(sx + 0.2, 0.22, sz + 0.2),
+		Color = WOOD_LIGHT,
+		Material = Enum.Material.Wood,
+		CFrame = c * CFrame.new(0, sy / 2 + 0.05, 0),
+		Parent = plot,
+	})
+	-- Diagonal brace on the front face (two thin wedges' worth of rotated planks)
+	for _, sign in { -1, 1 } do
+		deco({
+			Name = "CrateBrace",
+			Size = Vector3.new(2.6, 0.18, 0.06),
+			Color = WOOD_DARK,
+			Material = Enum.Material.Wood,
+			CFrame = c * CFrame.new(sign * 1.3, 0, -(sz / 2 + 0.03)) * CFrame.Angles(0, 0, math.rad(sign * 24)),
+			Parent = plot,
+		})
+	end
+end
+
+-- Open bin sitting on top of the crate. Returns the bin base part (holds the prompt).
+function Decor.SupplyBin(plot: Model, crate: BasePart, name: string, offsetX: number, label: string, accent: Color3): BasePart
+	local base = crate.CFrame * CFrame.new(offsetX, crate.Size.Y / 2 + 0.16 + 0.15, 0)
+	local bin = Visuals.Part({
+		Name = name,
+		Size = Vector3.new(2.2, 0.3, 2.2),
+		Color = WOOD_DARK,
+		Material = Enum.Material.Wood,
+		CFrame = base,
+		Parent = plot,
+	})
+	bin.CanCollide = false
+	local wallH = 0.7
+	for _, d in { { 0, 1 }, { 0, -1 } } do
+		deco({
+			Name = name .. "Wall",
+			Size = Vector3.new(2.2, wallH, 0.14),
+			Color = WOOD_LIGHT,
+			Material = Enum.Material.Wood,
+			CFrame = base * CFrame.new(0, wallH / 2, d[2] * 1.03),
+			Parent = plot,
+		})
+	end
+	for _, dx in { -1, 1 } do
+		deco({
+			Name = name .. "Wall",
+			Size = Vector3.new(0.14, wallH, 2.2),
+			Color = WOOD_LIGHT,
+			Material = Enum.Material.Wood,
+			CFrame = base * CFrame.new(dx * 1.03, wallH / 2, 0),
+			Parent = plot,
+		})
+	end
+	-- Colored label plate on the front wall
+	local plate = deco({
+		Name = name .. "Plate",
+		Size = Vector3.new(1.7, 0.46, 0.08),
+		Color = accent,
+		Material = Enum.Material.SmoothPlastic,
+		CFrame = base * CFrame.new(0, wallH / 2, -1.15),
+		Parent = plot,
+	})
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "BinLabel"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 60
+	gui.Parent = plate
+	local text = Instance.new("TextLabel")
+	text.BackgroundTransparency = 1
+	text.Size = UDim2.fromScale(1, 1)
+	text.Font = Enum.Font.FredokaOne
+	text.TextScaled = true
+	text.TextColor3 = Color3.fromRGB(40, 30, 24)
+	text.Text = label
+	text.Parent = gui
+	return bin
+end
+
+function Decor.Grill(plot: Model, grill: BasePart)
+	local c = grill.CFrame
+	local sx, sy, sz = grill.Size.X, grill.Size.Y, grill.Size.Z
+	-- Rounded corner columns
+	for _, dx in { -1, 1 } do
+		for _, dz in { -1, 1 } do
+			uprightCylinder({
+				Name = "GrillCorner",
+				Size = Vector3.new(sy, 0.5, 0.5),
+				Color = STEEL,
+				Material = Enum.Material.Metal,
+				CFrame = c * CFrame.new(dx * (sx / 2 - 0.05), 0, dz * (sz / 2 - 0.05)),
+				Parent = plot,
+			})
+		end
+	end
+	-- Top rim around the cook surface
+	deco({
+		Name = "GrillRim",
+		Size = Vector3.new(sx + 0.3, 0.18, sz + 0.3),
+		Color = STEEL,
+		Material = Enum.Material.Metal,
+		CFrame = c * CFrame.new(0, sy / 2 + 0.02, 0),
+		Parent = plot,
+	})
+	-- Grill bars over the glowing surface
+	for i = 1, 6 do
+		deco({
+			Name = "GrillBar",
+			Size = Vector3.new(0.12, 0.1, sz - 0.7),
+			Color = DARK,
+			Material = Enum.Material.Metal,
+			CFrame = c * CFrame.new(-sx / 2 + 0.55 + (i - 1) * ((sx - 1.1) / 5), sy / 2 + 0.16, 0),
+			Parent = plot,
+		})
+	end
+	-- Front panel with two round knobs
+	deco({
+		Name = "GrillPanel",
+		Size = Vector3.new(sx - 0.8, 0.7, 0.1),
+		Color = DARK,
+		Material = Enum.Material.SmoothPlastic,
+		CFrame = c * CFrame.new(0, -0.3, -(sz / 2 + 0.05)),
+		Parent = plot,
+	})
+	for _, dx in { -1.1, 1.1 } do
+		knob({
+			Name = "GrillKnob",
+			Size = Vector3.new(0.18, 0.42, 0.42),
+			Color = Color3.fromRGB(220, 64, 64),
+			Material = Enum.Material.SmoothPlastic,
+			CFrame = c * CFrame.new(dx, -0.3, -(sz / 2 + 0.18)),
+			Parent = plot,
+		})
+	end
+	-- Short feet
+	for _, dx in { -1, 1 } do
+		for _, dz in { -1, 1 } do
+			uprightCylinder({
+				Name = "GrillFoot",
+				Size = Vector3.new(0.3, 0.4, 0.4),
+				Color = DARK,
+				Material = Enum.Material.Metal,
+				CFrame = c * CFrame.new(dx * (sx / 2 - 0.4), -(sy / 2 + 0.1), dz * (sz / 2 - 0.4)),
+				Parent = plot,
+			})
+		end
+	end
+end
+
+function Decor.Fryer(plot: Model, fryer: BasePart)
+	local c = fryer.CFrame
+	local sx, sy, sz = fryer.Size.X, fryer.Size.Y, fryer.Size.Z
+	for _, dx in { -1, 1 } do
+		for _, dz in { -1, 1 } do
+			uprightCylinder({
+				Name = "FryerCorner",
+				Size = Vector3.new(sy, 0.46, 0.46),
+				Color = Color3.fromRGB(226, 228, 234),
+				Material = Enum.Material.Metal,
+				CFrame = c * CFrame.new(dx * (sx / 2 - 0.05), 0, dz * (sz / 2 - 0.05)),
+				Parent = plot,
+			})
+		end
+	end
+	-- Rim around the oil vat
+	deco({
+		Name = "FryerRim",
+		Size = Vector3.new(sx + 0.25, 0.2, sz + 0.25),
+		Color = Color3.fromRGB(226, 228, 234),
+		Material = Enum.Material.Metal,
+		CFrame = c * CFrame.new(0, sy / 2 + 0.02, 0),
+		Parent = plot,
+	})
+	-- Basket handles rising from the back
+	for _, dx in { -1.1, 1.1 } do
+		deco({
+			Name = "BasketHandle",
+			Size = Vector3.new(0.12, 1.3, 0.12),
+			Color = DARK,
+			Material = Enum.Material.Metal,
+			CFrame = c * CFrame.new(dx, sy / 2 + 0.6, sz / 2 - 0.35) * CFrame.Angles(math.rad(-18), 0, 0),
+			Parent = plot,
+		})
+		ball({
+			Name = "BasketGrip",
+			Size = Vector3.new(0.3, 0.3, 0.3),
+			Color = Color3.fromRGB(40, 40, 44),
+			Material = Enum.Material.SmoothPlastic,
+			CFrame = c * CFrame.new(dx, sy / 2 + 1.25, sz / 2 - 0.15),
+			Parent = plot,
+		})
+	end
+	-- Front control strip with a dial and indicator light
+	deco({
+		Name = "FryerPanel",
+		Size = Vector3.new(sx - 0.8, 0.6, 0.1),
+		Color = DARK,
+		CFrame = c * CFrame.new(0, -0.4, -(sz / 2 + 0.05)),
+		Parent = plot,
+	})
+	knob({
+		Name = "FryerDial",
+		Size = Vector3.new(0.16, 0.4, 0.4),
+		Color = Color3.fromRGB(240, 240, 244),
+		CFrame = c * CFrame.new(-0.7, -0.4, -(sz / 2 + 0.17)),
+		Parent = plot,
+	})
+	ball({
+		Name = "FryerLight",
+		Size = Vector3.new(0.22, 0.22, 0.22),
+		Color = Color3.fromRGB(90, 230, 110),
+		Material = Enum.Material.Neon,
+		CFrame = c * CFrame.new(0.7, -0.4, -(sz / 2 + 0.14)),
+		Parent = plot,
+	})
+end
+
+return Decor
