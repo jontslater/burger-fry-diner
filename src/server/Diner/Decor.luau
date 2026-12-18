@@ -418,4 +418,77 @@ function Decor.Plate(plot: Model, counter: BasePart, name: string, offsetX: numb
 	return plate
 end
 
+-- Trash can: rounded metal bin with a lid, side handles, and a "TRASH" label.
+function Decor.TrashCan(plot: Model, can: BasePart)
+	local c = can.CFrame
+	local top = can.Size.Y / 2
+	uprightCylinder({
+		Name = "TrashLid",
+		Size = Vector3.new(0.25, 2.5, 2.5),
+		Color = DARK,
+		Material = Enum.Material.Metal,
+		CFrame = c * CFrame.new(0, top + 0.12, 0),
+		Parent = plot,
+	})
+	uprightCylinder({
+		Name = "TrashLidHandle",
+		Size = Vector3.new(0.3, 0.6, 0.6),
+		Color = STEEL,
+		Material = Enum.Material.Metal,
+		CFrame = c * CFrame.new(0, top + 0.38, 0),
+		Parent = plot,
+	})
+	for _, y in { -0.6, 0.6 } do
+		uprightCylinder({
+			Name = "TrashBand",
+			Size = Vector3.new(0.16, 2.25, 2.25),
+			Color = STEEL,
+			Material = Enum.Material.Metal,
+			CFrame = c * CFrame.new(0, y, 0),
+			Parent = plot,
+		})
+	end
+	for _, dx in { -1.15, 1.15 } do
+		deco({
+			Name = "TrashHandle",
+			Size = Vector3.new(0.25, 0.3, 0.8),
+			Color = DARK,
+			CFrame = c * CFrame.new(dx, 0.5, 0),
+			Parent = plot,
+		})
+	end
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "TrashLabel"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.Parent = can
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 0.4)
+	label.Position = UDim2.fromScale(0, 0.3)
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(235, 240, 235)
+	label.Text = "TRASH"
+	label.Parent = gui
+end
+
+-- Side Drop-Off Counter: six tray pads (3 x 2) on the counter top.
+function Decor.DropoffPads(plot: Model, counter: BasePart)
+	local top = counter.Size.Y / 2
+	for row = 0, 1 do
+		for col = 0, 2 do
+			deco({
+				Name = "DropoffPad" .. (row * 3 + col + 1),
+				Size = Vector3.new(1.7, 0.1, 1.3),
+				Color = Color3.fromRGB(250, 250, 252),
+				Material = Enum.Material.SmoothPlastic,
+				CFrame = counter.CFrame * CFrame.new((col - 1) * 2.0, top + 0.05, (row - 0.5) * 1.5),
+				Parent = plot,
+			})
+		end
+	end
+end
+
 return Decor

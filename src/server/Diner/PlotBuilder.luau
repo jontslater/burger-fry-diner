@@ -309,6 +309,52 @@ function PlotBuilder.Build(plotId: number, origin: CFrame, accent: Color3): Mode
 	local stockPrompt = Visuals.Prompt(counter, "StockFood", "Place on Plate", "Serving Counter  [E]")
 	stockPrompt.KeyboardKeyCode = Enum.KeyCode.E
 
+	-- Side Drop-Off Counter: right kitchen wall area, beside the Prep Station and
+	-- clear of the Serving Counter and Upgrade Board prompts.
+	local dropoff = Visuals.Part({
+		Name = "DropoffCounter",
+		Size = Vector3.new(6.4, 2.2, 3.4),
+		Color = Color3.fromRGB(150, 196, 214),
+		Material = Enum.Material.SmoothPlastic,
+		CFrame = cf(origin, 8.6, 2.3, 6.6),
+		Parent = plot,
+	})
+	Decor.DropoffPads(plot, dropoff)
+	Visuals.Billboard(dropoff, "Drop-Off Counter", Vector2.new(170, 32), Color3.fromRGB(210, 240, 255))
+	local setDownPrompt = Visuals.Prompt(dropoff, "DropoffSetDown", "Set Down", "Drop-Off Counter  [E]")
+	setDownPrompt.KeyboardKeyCode = Enum.KeyCode.E
+	setDownPrompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
+	local pickUpPrompt = Visuals.Prompt(dropoff, "DropoffPickUp", "Pick Up", "Drop-Off Counter  [F]")
+	pickUpPrompt.KeyboardKeyCode = Enum.KeyCode.F
+	pickUpPrompt.GamepadKeyCode = Enum.KeyCode.ButtonY
+	pickUpPrompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
+	pickUpPrompt.UIOffset = Vector2.new(0, 70)
+	pickUpPrompt.Enabled = false
+	local dropoffVisuals = Instance.new("Folder")
+	dropoffVisuals.Name = "DropoffVisuals"
+	dropoffVisuals.Parent = plot
+
+	-- Trash Can: back-left corner by the Supply Crate, out of the walkways.
+	local trash = Visuals.Part({
+		Name = "TrashCan",
+		Size = Vector3.new(2.2, 2.6, 2.2),
+		Color = Color3.fromRGB(78, 110, 88),
+		Material = Enum.Material.Metal,
+		CFrame = cf(origin, -12.4, 2.5, 15.6),
+		Parent = plot,
+	})
+	Decor.TrashCan(plot, trash)
+	Visuals.Billboard(trash, "Trash", Vector2.new(110, 30), Color3.fromRGB(220, 240, 220))
+	local trashPrompt = Visuals.Prompt(trash, "TrashItem", "Trash Item", "Trash Can  [E]")
+	trashPrompt.KeyboardKeyCode = Enum.KeyCode.E
+	trashPrompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
+	local clearPrompt = Visuals.Prompt(trash, "ClearAll", "Clear All", "Trash Can  [F]")
+	clearPrompt.KeyboardKeyCode = Enum.KeyCode.F
+	clearPrompt.GamepadKeyCode = Enum.KeyCode.ButtonY
+	clearPrompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
+	clearPrompt.UIOffset = Vector2.new(0, 70)
+	clearPrompt.Enabled = false
+
 	local upgradeBoard = Visuals.Part({
 		Name = "UpgradeBoard",
 		Size = Vector3.new(3.2, 4, 0.4),

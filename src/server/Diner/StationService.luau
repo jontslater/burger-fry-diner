@@ -12,6 +12,7 @@ local CookService = require(script.Parent.CookService)
 local PrepService = require(script.Parent.PrepService)
 local CustomerService = require(script.Parent.CustomerService)
 local OnboardingService = require(script.Parent.OnboardingService)
+local DropoffService = require(script.Parent.DropoffService)
 
 local DinerConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("DinerConfig"))
 local Net = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Core"):WaitForChild("Net"))
@@ -181,6 +182,28 @@ local function handlePrompt(prompt: ProximityPrompt, player: Player)
 		end
 	elseif name == "OpenUpgrades" then
 		Net.Event("OpenUpgrades"):FireClient(player)
+	elseif name == "TrashItem" or name == "ClearAll" then
+		local ok, message
+		if name == "TrashItem" then
+			ok, message = DropoffService.TrashOne(player)
+		else
+			ok, message = DropoffService.TrashAll(player)
+		end
+		feedback(player, message, if ok then "Success" else "Info")
+		if ok then
+			notify(player)
+		end
+	elseif name == "DropoffSetDown" or name == "DropoffPickUp" then
+		local ok, message
+		if name == "DropoffSetDown" then
+			ok, message = DropoffService.SetDown(player)
+		else
+			ok, message = DropoffService.PickUp(player)
+		end
+		feedback(player, message, if ok then "Success" else "Info")
+		if ok then
+			notify(player)
+		end
 	end
 end
 
@@ -190,7 +213,10 @@ function StationService.BindWorld()
 	for _, plot in plots:GetChildren() do
 		if plot:IsA("Model") then
 			for _, inst in plot:GetDescendants() do
-				if inst:IsA("ProximityPrompt") then
+				-- Manual counter serving is gone; drop any stale prompt left in a saved place.
+				if inst:IsA("ProximityPrompt") and inst.Name == "ServeCustomer" then
+					inst:Destroy()
+				elseif inst:IsA("ProximityPrompt") then
 					inst.Triggered:Connect(function(player)
 						handlePrompt(inst, player)
 					end)
@@ -210,6 +236,7 @@ function StationService.RefreshPlot(player: Player)
 	PlotBuilder.SetDecorLevel(plot, stats.decorLevel)
 	PlotBuilder.RefreshStock(plot, InventoryService.GetStock(player))
 	PlotBuilder.SetOwnerLabel(plot, player.DisplayName .. "'s Diner", player:GetAttribute("Pass_VIP") == true)
+	DropoffService.Refresh(player)
 end
 
 return StationService

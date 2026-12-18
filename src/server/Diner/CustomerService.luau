@@ -246,12 +246,25 @@ local function spawnCustomer(player: Player, plot: Model, state)
 	model.Parent = npcs
 	NpcFactory.ClaimServer(model)
 	NpcFactory.SetOrderText(model, order.label)
-	local entry = { model = model, order = order, waiting = false }
+	local entry = { model = model, order = order, waiting = false, arrived = false }
 	table.insert(state.customers, entry)
 
 	task.spawn(function()
-		NpcFactory.MoveTo(model, waitMarker.Position, 14)
-		if not model.Parent then
+		-- Walk in, but count the customer as "at the counter" as soon as they are
+		-- close to the wait spot, even if MoveTo reports finished late.
+		task.spawn(function()
+			NpcFactory.MoveTo(model, waitMarker.Position, 14)
+			entry.arrived = true
+		end)
+		local walkDeadline = os.clock() + 16
+		while model.Parent and not entry.arrived and os.clock() < walkDeadline do
+			local root = model.PrimaryPart
+			if root and (root.Position - waitMarker.Position).Magnitude <= 4.5 then
+				break
+			end
+			task.wait(0.15)
+		end
+		if not model.Parent or not state.running then
 			return
 		end
 		entry.waiting = true
@@ -355,7 +368,14 @@ function CustomerService.StartPlot(player: Player)
 				-- Express Cashier also hands drive-thru orders out the window.
 				CustomerService.TryServe(player, true)
 			end
-			task.wait(stats.customerInterval)
+			-- Wait for the next arrival, re-checking plates every 0.25s so any match
+			-- is grabbed almost immediately even if an event was missed.
+			local waited = 0
+			while state.running and player.Parent and waited < stats.customerInterval do
+				task.wait(0.25)
+				waited += 0.25
+				CustomerService.AutoGrabPlates(player)
+			end
 		end
 	end)
 end
